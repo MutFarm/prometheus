@@ -68,6 +68,9 @@ data:
         kubernetes_sd_configs:
         - role: pod
         relabel_configs:
+        - source_labels: [__meta_kubernetes_pod_container_name]
+          regex: 'node-exporter'
+          action: drop
         - source_labels: [__meta_kubernetes_pod_annotation_prometheus_io_scrape]
           action: keep
           regex: true
@@ -107,10 +110,35 @@ data:
           regex: (.+)
           target_label: __metrics_path__
           replacement: /api/v1/nodes/${1}/proxy/metrics/cadvisor
+      - job_name: 'kepler'
+        kubernetes_sd_configs:
+          - role: endpoints
+            namespaces:
+              names:
+                - kepler
+        relabel_configs:
+          - source_labels: [__meta_kubernetes_service_name]
+            regex: kepler
+            action: keep
+          - source_labels: [__meta_kubernetes_endpoint_node_name]
+            target_label: instance
+      # LiteLLM AI gateway — token/spend/usage metrics. /metrics is behind the
+      # master key, so we authenticate with a bearer token mounted from the
+      # litellm-master-key secret (see prometheus-deployment.yaml volume).
+      - job_name: 'litellm'
+        scheme: http
+        bearer_token_file: /etc/prometheus-secrets/litellm-master-key
+        static_configs:
+          - targets: ['litellm.ai.svc.cluster.local:4000']
+            labels:
+              service: litellm
       - job_name: 'kubernetes-service-endpoints'
         kubernetes_sd_configs:
         - role: endpoints
         relabel_configs:
+        - source_labels: [__meta_kubernetes_service_name]
+          regex: 'node-exporter'
+          action: drop
         - source_labels: [__meta_kubernetes_service_annotation_prometheus_io_scrape]
           action: keep
           regex: true
