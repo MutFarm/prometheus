@@ -19,8 +19,8 @@ data:
           summary: High Memory Usage
   prometheus.yml: |-
     global:
-      scrape_interval: 5s
-      evaluation_interval: 5s
+      scrape_interval: 30s
+      evaluation_interval: 30s
     rule_files:
       - /etc/prometheus/prometheus.rules
     alerting:
@@ -74,6 +74,10 @@ data:
         - source_labels: [__meta_kubernetes_pod_annotation_prometheus_io_scrape]
           action: keep
           regex: true
+        - source_labels: [__meta_kubernetes_pod_annotation_prometheus_io_scheme]
+          action: replace
+          target_label: __scheme__
+          regex: (https?)
         - source_labels: [__meta_kubernetes_pod_annotation_prometheus_io_path]
           action: replace
           target_label: __metrics_path__
@@ -91,6 +95,9 @@ data:
         - source_labels: [__meta_kubernetes_pod_name]
           action: replace
           target_label: kubernetes_pod_name
+        metric_relabel_configs:
+        - action: labeldrop
+          regex: (pod-template-hash|controller-revision-hash)
       - job_name: 'kube-state-metrics'
         static_configs:
           - targets: ['kube-state-metrics.kube-system.svc.cluster.local:8080']
@@ -110,6 +117,9 @@ data:
           regex: (.+)
           target_label: __metrics_path__
           replacement: /api/v1/nodes/${1}/proxy/metrics/cadvisor
+        metric_relabel_configs:
+        - action: labeldrop
+          regex: (id|image)
       - job_name: 'kepler'
         kubernetes_sd_configs:
           - role: endpoints
@@ -122,16 +132,6 @@ data:
             action: keep
           - source_labels: [__meta_kubernetes_endpoint_node_name]
             target_label: instance
-      # LiteLLM AI gateway — token/spend/usage metrics. /metrics is behind the
-      # master key, so we authenticate with a bearer token mounted from the
-      # litellm-master-key secret (see prometheus-deployment.yaml volume).
-      - job_name: 'litellm'
-        scheme: http
-        bearer_token_file: /etc/prometheus-secrets/litellm-master-key
-        static_configs:
-          - targets: ['litellm.ai.svc.cluster.local:4000']
-            labels:
-              service: litellm
       - job_name: 'kubernetes-service-endpoints'
         kubernetes_sd_configs:
         - role: endpoints

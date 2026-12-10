@@ -1,0 +1,41 @@
+# Snapshot orari
+apiVersion: longhorn.io/v1beta2
+kind: RecurringJob
+metadata:
+  name: prometheus-snap-hourly
+  namespace: longhorn-system
+spec:
+  cron: "0 * * * *"
+  task: snapshot
+  groups:
+    - monitoring
+  retain: 24
+  concurrency: 2
+---
+# Snapshot giornalieri
+apiVersion: longhorn.io/v1beta2
+kind: RecurringJob
+metadata:
+  name: prometheus-snap-daily
+  namespace: longhorn-system
+spec:
+  cron: "45 1 * * *"
+  task: snapshot
+  groups:
+    - monitoring
+  retain: 7
+  concurrency: 2
+---
+# Backup giornaliero sul NAS
+apiVersion: longhorn.io/v1beta2
+kind: RecurringJob
+metadata:
+  name: prometheus-backup-daily
+  namespace: longhorn-system
+spec:
+  cron: "15 2 * * *"
+  task: backup
+  groups:
+    - monitoring
+  retain: 30
+  concurrency: 1
